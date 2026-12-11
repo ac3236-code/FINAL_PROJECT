@@ -29,6 +29,11 @@ recipes.forEach(recipe => { if (!recipe.amounts) { recipe.amounts = recipe.ingre
 
 const $ = selector => document.querySelector(selector);
 const storageKey = 'recipebook-saved-v1';
+const collectionsKey = 'recipebook-collections-v1';
+let collections = [];
+try { const data = JSON.parse(localStorage.getItem(collectionsKey) || '[]'); if (Array.isArray(data)) collections = data.filter(item => item && typeof item.id === 'string' && typeof item.name === 'string' && Array.isArray(item.recipeIds)); } catch { /* Storage may be unavailable. */ }
+let activeCollection = '';
+function persistCollections() { try { localStorage.setItem(collectionsKey, JSON.stringify(collections)); return true; } catch { $('#collection-status').textContent = 'Browser storage is unavailable. Collection changes will not persist after this page closes.'; return false; } }
 let editingId = null;
 let saved = [];
 try { const data = JSON.parse(localStorage.getItem(storageKey) || '[]'); if (Array.isArray(data)) saved = data; } catch { /* Storage may be unavailable. */ }
@@ -129,6 +134,22 @@ function card(recipe, isSaved) {
     nutrition.append(element('p', 'Calories, protein, carbohydrates, and fat: not yet calculated.'), element('p', 'Nutrition is unavailable for personal recipes and ingredients without a verified weight and food match.'));
   }
   details.append(nutrition); body.append(details);
+  if (isSaved && collections.length) {
+    const fieldset = document.createElement('fieldset'); fieldset.className = 'recipe-collections';
+    fieldset.append(element('legend', 'Add to collections'));
+    collections.forEach(collection => {
+      const label = document.createElement('label');
+      const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.checked = collection.recipeIds.includes(recipe.id);
+      checkbox.addEventListener('change', () => {
+        collection.recipeIds = checkbox.checked ? [...new Set([...collection.recipeIds, recipe.id])] : collection.recipeIds.filter(id => id !== recipe.id);
+        const stored = persistCollections();
+        if (stored) $('#collection-status').textContent = checkbox.checked ? 'Recipe added to ' + collection.name + '.' : 'Recipe removed from ' + collection.name + '.';
+        if (activeCollection && !checkbox.checked && activeCollection === collection.id) renderSaved();
+      });
+      label.append(checkbox, document.createTextNode(' ' + collection.name)); fieldset.append(label);
+    });
+    body.append(fieldset);
+  }
   if (isSaved && recipe.id.startsWith('personal-')) {
     const edit = element('button', 'Edit recipe', 'edit-recipe');
     edit.type = 'button';
@@ -137,7 +158,36 @@ function card(recipe, isSaved) {
   }
   const button = element('button', isSaved ? 'Remove from cookbook -' : 'Save to cookbook +', 'save'); button.type = 'button'; button.addEventListener('click', () => { if (isSaved) saved = saved.filter(item => item.id !== recipe.id); else if (!saved.some(item => item.id === recipe.id)) saved.push(recipe); persist(); renderSaved(); search(); }); body.append(button); article.append(visual, badges, body); return article;
 }
-function renderSaved() { $('#saved').replaceChildren(...saved.map(recipe => card(recipes.find(item => item.id === recipe.id) || recipe, true))); $('#saved-empty').hidden = saved.length > 0; $('#saved-count').textContent = saved.length; }
+function renderSaved() {
+  const collection = collections.find(item => item.id === activeCollection);
+  if (!collection) activeCollection = '';
+  const shown = collection ? saved.filter(recipe => collection.recipeIds.includes(recipe.id)) : saved;
+  $('#saved').replaceChildren(...shown.map(recipe => card(recipes.find(item => item.id === recipe.id) || recipe, true)));
+  $('#saved-empty').hidden = shown.length > 0;
+  $('#saved-empty').textContent = collection ? 'No saved recipes in this collection yet. View all saved recipes to add some.' : 'Your cookbook is waiting. Save a recipe to start your collection.';
+  $('#saved-count').textContent = saved.length;
+  const filter = $('#collection-filter');
+  const all = document.createElement('option'); all.value = ''; all.textContent = 'All saved recipes';
+  const options = collections.map(item => { const option = document.createElement('option'); option.value = item.id; option.textContent = item.name; return option; });
+  filter.replaceChildren(all, ...options); filter.value = activeCollection;
+  $('#collection-delete').hidden = !activeCollection;
+}
+$('#collection-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const name = $('#collection-name').value.trim();
+  if (!name) { $('#collection-status').textContent = 'Enter a collection name.'; return; }
+  if (collections.some(item => item.name.toLowerCase() === name.toLowerCase())) { $('#collection-status').textContent = 'A collection with that name already exists.'; return; }
+  collections.push({ id: 'collection-' + Date.now() + '-' + Math.random().toString(36).slice(2), name, recipeIds: [] });
+  const stored = persistCollections(); $('#collection-name').value = ''; renderSaved();
+  if (stored) $('#collection-status').textContent = 'Collection created. Select it on any saved recipe.';
+});
+$('#collection-filter').addEventListener('change', event => { activeCollection = event.currentTarget.value; renderSaved(); });
+$('#collection-delete').addEventListener('click', () => {
+  const collection = collections.find(item => item.id === activeCollection);
+  if (!collection || !window.confirm('Delete the collection "' + collection.name + '"? Your saved recipes will remain in your cookbook.')) return;
+  collections = collections.filter(item => item.id !== collection.id); activeCollection = '';
+  const stored = persistCollections(); renderSaved(); if (stored) $('#collection-status').textContent = 'Collection deleted. Your saved recipes remain in your cookbook.';
+});
 function editDistance(a, b) {
   let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
