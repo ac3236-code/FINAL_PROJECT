@@ -17,7 +17,7 @@ const revisedSteps = {
 };
 recipes.forEach(recipe => { recipe.instructions = revisedSteps[recipe.id]; });
 recipes.push(...extraRecipes, {
-  id: 'chicken-tomato-pasta', name: 'Chicken tomato basil pasta',
+  id: 'chicken-tomato-pasta', imageCategory: 'pasta', name: 'Chicken tomato basil pasta',
   description: 'Chicken and pasta tossed with tomato, garlic, and basil.',
   ingredients: ['chicken breast', 'pasta', 'tomato', 'garlic', 'basil', 'olive oil'],
   tags: ['no-added-sugar'], minutes: 35,
@@ -53,24 +53,19 @@ function card(recipe, isSaved) {
   const article = element('article', '', 'card');
   const visual = element('div', '', 'card-art');
   const imageIds = ['lemon-chickpeas', 'sweet-potato', 'berry-yogurt', 'tomato-pasta', 'lemon-chicken', 'chicken-rice'];
-  if (imageIds.includes(recipe.id)) {
-    const photo = document.createElement('img');
-    photo.src = './images/' + recipe.id + '.jpg';
-    photo.alt = 'Illustration of ' + recipe.name;
-    photo.loading = 'lazy';
-    visual.append(photo);
-  } else {
-    const decoration = element('span', '*'); decoration.setAttribute('aria-hidden', 'true');
-    visual.append(decoration, element('small', 'RECIPE'));
-  }
-  if (recipe.tags.length) {
-    const badges = element('div', '', 'diet-badges');
-    recipe.tags.forEach(tag => {
-      const label = ({ 'gluten-free': 'Gluten-free*', 'no-added-sugar': 'No added sugar*', 'vegetarian': 'Vegetarian*' })[tag];
-      if (label) badges.append(element('span', label, 'diet-badge'));
-    });
-    visual.append(badges);
-  }
+  const categories = { chicken: 'chicken', pasta: 'pasta', bowl: 'bowl', salad: 'salad', breakfast: 'breakfast' };
+  const category = recipe.cuisine ? 'mexican' : (categories[recipe.imageCategory] || 'bowl');
+  const photo = document.createElement('img');
+  photo.src = imageIds.includes(recipe.id) ? './images/' + recipe.id + '.jpg' : './images/category-' + category + '.jpg';
+  const categoryDescriptions = { chicken: 'skillet chicken with herbs', pasta: 'pasta with tomato and vegetables', bowl: 'rice, beans, and vegetables', salad: 'vegetable and bean salad', breakfast: 'yogurt with fruit and seeds', mexican: 'Mexican-inspired dishes with tortillas and beans' };
+  photo.alt = imageIds.includes(recipe.id) ? 'AI-generated serving suggestion for ' + recipe.name : 'AI-generated example of ' + categoryDescriptions[category] + '; actual ingredients may differ';
+  photo.loading = 'lazy';
+  visual.append(photo);
+  const badges = element('div', '', 'diet-badges');
+  recipe.tags.forEach(tag => {
+    const label = ({ 'gluten-free': 'Gluten-free*', 'no-added-sugar': 'No added sugar*', 'vegetarian': 'Vegetarian*' })[tag];
+    if (label) badges.append(element('span', label, 'diet-badge'));
+  });
   const body = element('div', '', 'card-body'); const meta = element('div', `${recipe.minutes} MIN  /  ${recipe.tags.join(' � ') || 'PERSONAL RECIPE'}`, 'meta');
   body.append(meta, element('h3', recipe.name), element('p', recipe.description));
   const allergens = possibleAllergens(recipe);
@@ -90,7 +85,7 @@ function card(recipe, isSaved) {
   const nutrition = element('section', '', 'nutrition');
   nutrition.append(element('h4', 'Nutrition per serving'), element('p', 'Calories, protein, carbohydrates, and fat: not yet calculated.'), element('p', 'Reliable values depend on ingredient amounts, brands, and preparation.'));
   details.append(nutrition); body.append(details);
-  const button = element('button', isSaved ? 'Remove from cookbook -' : 'Save to cookbook +', 'save'); button.type = 'button'; button.addEventListener('click', () => { if (isSaved) saved = saved.filter(item => item.id !== recipe.id); else if (!saved.some(item => item.id === recipe.id)) saved.push(recipe); persist(); renderSaved(); search(); }); body.append(button); article.append(visual, body); return article;
+  const button = element('button', isSaved ? 'Remove from cookbook -' : 'Save to cookbook +', 'save'); button.type = 'button'; button.addEventListener('click', () => { if (isSaved) saved = saved.filter(item => item.id !== recipe.id); else if (!saved.some(item => item.id === recipe.id)) saved.push(recipe); persist(); renderSaved(); search(); }); body.append(button); article.append(visual, badges, body); return article;
 }
 function renderSaved() { $('#saved').replaceChildren(...saved.map(recipe => card(recipes.find(item => item.id === recipe.id) || recipe, true))); $('#saved-empty').hidden = saved.length > 0; $('#saved-count').textContent = saved.length; }
 function editDistance(a, b) {

@@ -111,6 +111,7 @@ function catalogSteps(kind, extras) {
 const extraRecipes = catalogGroups.flatMap(group => group.items.map(([name, extras]) => ({
   id: 'catalog-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
   name,
+  imageCategory: group.kind,
   description: 'A simple ' + group.kind + ' recipe featuring ' + extras.join(', ') + '.',
   ingredients: [...group.base, ...extras],
   instructions: catalogSteps(group.kind, extras),
