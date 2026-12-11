@@ -29,6 +29,7 @@ recipes.forEach(recipe => { if (!recipe.amounts) { recipe.amounts = recipe.ingre
 
 const $ = selector => document.querySelector(selector);
 const storageKey = 'recipebook-saved-v1';
+let editingId = null;
 let saved = [];
 try { const data = JSON.parse(localStorage.getItem(storageKey) || '[]'); if (Array.isArray(data)) saved = data; } catch { /* Storage may be unavailable. */ }
 function persist() { try { localStorage.setItem(storageKey, JSON.stringify(saved)); return true; } catch { $('#status').textContent = 'Browser storage is unavailable. Changes will not persist after this page closes.'; return false; } }
@@ -77,13 +78,13 @@ function nutritionEstimate(recipe) {
 function card(recipe, isSaved) {
   const article = element('article', '', 'card');
   const visual = element('div', '', 'card-art');
-  const imageIds = ['lemon-chickpeas', 'sweet-potato', 'berry-yogurt', 'tomato-pasta', 'lemon-chicken', 'chicken-rice'];
+  const hasRecipeImage = recipes.some(item => item.id === recipe.id);
   const categories = { chicken: 'chicken', pasta: 'pasta', bowl: 'bowl', salad: 'salad', breakfast: 'breakfast' };
   const category = recipe.cuisine ? 'mexican' : (categories[recipe.imageCategory] || 'bowl');
   const photo = document.createElement('img');
-  photo.src = imageIds.includes(recipe.id) ? './images/' + recipe.id + '.jpg' : './images/category-' + category + '.jpg';
+  photo.src = hasRecipeImage ? './images/' + recipe.id + '.jpg' : './images/category-' + category + '.jpg';
   const categoryDescriptions = { chicken: 'skillet chicken with herbs', pasta: 'pasta with tomato and vegetables', bowl: 'rice, beans, and vegetables', salad: 'vegetable and bean salad', breakfast: 'yogurt with fruit and seeds', mexican: 'Mexican-inspired dishes with tortillas and beans' };
-  photo.alt = imageIds.includes(recipe.id) ? 'AI-generated serving suggestion for ' + recipe.name : 'AI-generated example of ' + categoryDescriptions[category] + '; actual ingredients may differ';
+  photo.alt = hasRecipeImage ? 'AI-generated illustration of ' + recipe.name + '; actual ingredients may differ' : 'AI-generated example of ' + categoryDescriptions[category] + '; actual ingredients may differ';
   photo.loading = 'lazy';
   visual.append(photo);
   const badges = element('div', '', 'diet-badges');
@@ -128,6 +129,12 @@ function card(recipe, isSaved) {
     nutrition.append(element('p', 'Calories, protein, carbohydrates, and fat: not yet calculated.'), element('p', 'Nutrition is unavailable for personal recipes and ingredients without a verified weight and food match.'));
   }
   details.append(nutrition); body.append(details);
+  if (isSaved && recipe.id.startsWith('personal-')) {
+    const edit = element('button', 'Edit recipe', 'edit-recipe');
+    edit.type = 'button';
+    edit.addEventListener('click', () => startEditing(recipe.id));
+    body.append(edit);
+  }
   const button = element('button', isSaved ? 'Remove from cookbook -' : 'Save to cookbook +', 'save'); button.type = 'button'; button.addEventListener('click', () => { if (isSaved) saved = saved.filter(item => item.id !== recipe.id); else if (!saved.some(item => item.id === recipe.id)) saved.push(recipe); persist(); renderSaved(); search(); }); body.append(button); article.append(visual, badges, body); return article;
 }
 function renderSaved() { $('#saved').replaceChildren(...saved.map(recipe => card(recipes.find(item => item.id === recipe.id) || recipe, true))); $('#saved-empty').hidden = saved.length > 0; $('#saved-count').textContent = saved.length; }
@@ -156,5 +163,41 @@ function search() {
 }
 $('#search-form').addEventListener('submit', event => { event.preventDefault(); search(); });
 $('#search-form').addEventListener('reset', () => setTimeout(search, 0));
-$('#add-form').addEventListener('submit', event => { event.preventDefault(); const form = event.currentTarget; const ingredients = $('#new-ingredients').value.split(',').map(item => item.trim()).filter(Boolean); const name = $('#name').value.trim(), description = $('#description').value.trim(), instructions = $('#instructions').value.trim(); if (!name || !description || !instructions || !ingredients.length) { $('#add-status').textContent = 'Please fill in each field with meaningful text.'; return; } const recipe = { id: `personal-${Date.now()}-${Math.random().toString(36).slice(2)}`, name, description, ingredients, instructions, minutes: Number($('#minutes').value), tags: [...form.querySelectorAll('fieldset input:checked')].map(input => input.value) }; saved.push(recipe); const stored = persist(); renderSaved(); form.reset(); $('#add-status').textContent = stored ? 'Recipe added to your cookbook.' : 'Recipe added for this session, but browser storage is unavailable.'; });
+function stopEditing() {
+  editingId = null;
+  $('#add-form').reset();
+  $('#recipe-submit').textContent = 'Add to cookbook';
+  $('#cancel-edit').hidden = true;
+}
+function startEditing(id) {
+  const recipe = saved.find(item => item.id === id && item.id.startsWith('personal-'));
+  if (!recipe) return;
+  editingId = id;
+  $('#name').value = recipe.name;
+  $('#description').value = recipe.description;
+  $('#new-ingredients').value = recipe.ingredients.join(', ');
+  $('#instructions').value = Array.isArray(recipe.instructions) ? recipe.instructions.join('\n') : recipe.instructions;
+  $('#minutes').value = recipe.minutes;
+  $('#add-form').querySelectorAll('fieldset input').forEach(input => { input.checked = recipe.tags.includes(input.value); });
+  $('#recipe-submit').textContent = 'Save changes';
+  $('#cancel-edit').hidden = false;
+  $('#add-status').textContent = 'Editing ' + recipe.name + '.';
+  $('#add-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('#name').focus({ preventScroll: true });
+}
+$('#cancel-edit').addEventListener('click', () => { stopEditing(); $('#add-status').textContent = 'Editing canceled.'; });
+$('#add-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const ingredients = $('#new-ingredients').value.split(',').map(item => item.trim()).filter(Boolean);
+  const name = $('#name').value.trim(), description = $('#description').value.trim(), instructions = $('#instructions').value.trim();
+  if (!name || !description || !instructions || !ingredients.length) { $('#add-status').textContent = 'Please fill in each field with meaningful text.'; return; }
+  const id = editingId || 'personal-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+  if (editingId && !saved.some(item => item.id === editingId && item.id.startsWith('personal-'))) { $('#add-status').textContent = 'This recipe is no longer in your cookbook.'; stopEditing(); return; }
+  const recipe = { id, name, description, ingredients, instructions, minutes: Number($('#minutes').value), tags: [...form.querySelectorAll('fieldset input:checked')].map(input => input.value) };
+  const wasEditing = Boolean(editingId);
+  if (wasEditing) saved = saved.map(item => item.id === id ? recipe : item); else saved.push(recipe);
+  const stored = persist(); renderSaved(); stopEditing();
+  $('#add-status').textContent = stored ? (wasEditing ? 'Recipe updated in your cookbook.' : 'Recipe added to your cookbook.') : 'Changes apply for this session, but browser storage is unavailable.';
+});
 renderSaved(); search();
