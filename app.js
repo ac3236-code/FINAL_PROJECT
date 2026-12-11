@@ -49,6 +49,31 @@ function possibleAllergens(recipe) {
   ];
   return checks.filter(([, pattern]) => pattern.test(ingredients)).map(([name]) => name);
 }
+// Gram weights represent approximate edible portions for the amounts shown on each recipe.
+const mexicanWeights = {
+  'mex-pico': [246, 27.5, 2, 30, 14],
+  'mex-guacamole': [300, 30, 27.5, 2, 91],
+  'mex-bean-tacos': [112, 250, 1.05, 123, 150],
+  'mex-chicken-tacos': [340, 13.5, 1.05, 112, 30, 70],
+  'mex-bean-rice': [139, 250, 123, 1.05, 30],
+  'mex-corn-salad': [165, 250, 119, 30, 2],
+  'mex-quesadillas': [112, 172, 56, 123],
+  'mex-eggs': [200, 123, 27.5, 7, 4.5, 112],
+  'mex-calabacitas': [392, 165, 123, 55, 13.5],
+  'mex-sweet-tacos': [227, 250, 112, 1.05, 13.5, 30],
+  'mex-chicken-bowl': [340, 139, 119, 55, 13.5, 1.05],
+  'mex-avocado-tostadas': [52, 250, 150, 123, 30]
+};
+function nutritionEstimate(recipe) {
+  if (!recipes.some(item => item.id === recipe.id) || recipe.servings !== 2) return null;
+  const weights = mexicanWeights[recipe.id];
+  if (recipe.cuisine && (!weights || weights.length !== recipe.ingredients.length)) return null;
+  const inputs = recipe.ingredients.map((ingredient, index) => ({ ingredient, food: nutritionFoods[ingredient], grams: weights ? weights[index] : nutritionFoods[ingredient]?.grams }));
+  if (inputs.some(input => !input.food || !Number.isFinite(input.grams))) return null;
+  const totals = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+  inputs.forEach(input => Object.keys(totals).forEach(key => { totals[key] += input.food.per100g[key] * input.grams / 100 / recipe.servings; }));
+  return { totals, inputs };
+}
 function card(recipe, isSaved) {
   const article = element('article', '', 'card');
   const visual = element('div', '', 'card-art');
@@ -83,15 +108,24 @@ function card(recipe, isSaved) {
   instructions.forEach(step => steps.append(element('li', step.replace(/^\d+[.)]\s*/, ''))));
   details.append(steps);
   const nutrition = element('section', '', 'nutrition');
-  nutrition.append(element('h4', 'Nutrition per serving'));
-  if (recipe.id === 'lemon-chickpeas' || recipe.id === 'catalog-chickpea-cucumber-salad') {
-    nutrition.append(element('p', 'Approximately 252 kcal | Protein 9.6 g | Carbohydrates 33.5 g | Fat 10.0 g'));
-    nutrition.append(element('p', 'Estimate for 2 servings using 250 g drained chickpeas, 200 g cucumber, 30 g lemon juice, 13.5 g olive oil, and 7.6 g parsley. Amounts and brands vary.'));
-    const source = element('a', 'USDA FoodData Central: nutrition data');
-    source.href = 'https://fdc.nal.usda.gov/download-datasets/';
-    nutrition.append(source);
+  nutrition.append(element('h4', 'Estimated nutrition per serving'));
+  const estimate = nutritionEstimate(recipe);
+  if (estimate) {
+    const round = n => (Math.round(n * 10) / 10).toFixed(1);
+    nutrition.append(element('p', 'About ' + Math.round(estimate.totals.kcal) + ' kcal | Protein ' + round(estimate.totals.protein) + ' g | Carbohydrates ' + round(estimate.totals.carbs) + ' g | Fat ' + round(estimate.totals.fat) + ' g'));
+    nutrition.append(element('p', 'Estimate based on 2 servings and USDA food data. Brands, portions, and preparation can change the values.'));
+    const breakdown = document.createElement('details');
+    breakdown.append(element('summary', 'View ingredient assumptions and USDA sources'));
+    const list = document.createElement('ul');
+    estimate.inputs.forEach(input => {
+      const item = element('li', input.ingredient + ': ' + input.grams + ' g; ');
+      const link = element('a', input.food.food + ' (USDA #' + input.food.id + ')');
+      link.href = 'https://fdc.nal.usda.gov/food-details/' + input.food.id + '/nutrients';
+      item.append(link); list.append(item);
+    });
+    breakdown.append(list); nutrition.append(breakdown);
   } else {
-    nutrition.append(element('p', 'Calories, protein, carbohydrates, and fat: not yet calculated.'), element('p', 'Reliable values depend on ingredient amounts, brands, and preparation.'));
+    nutrition.append(element('p', 'Calories, protein, carbohydrates, and fat: not yet calculated.'), element('p', 'Nutrition is unavailable for personal recipes and ingredients without a verified weight and food match.'));
   }
   details.append(nutrition); body.append(details);
   const button = element('button', isSaved ? 'Remove from cookbook -' : 'Save to cookbook +', 'save'); button.type = 'button'; button.addEventListener('click', () => { if (isSaved) saved = saved.filter(item => item.id !== recipe.id); else if (!saved.some(item => item.id === recipe.id)) saved.push(recipe); persist(); renderSaved(); search(); }); body.append(button); article.append(visual, badges, body); return article;
