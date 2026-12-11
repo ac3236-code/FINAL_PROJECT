@@ -7,6 +7,23 @@ const recipes = [
   { id: 'tomato-pasta', name: 'Tomato basil pasta', description: 'A simple pantry pasta with tomato and fresh basil.', ingredients: ['pasta', 'tomato', 'garlic', 'olive oil', 'basil'], instructions: 'Cook pasta according to its package. Simmer tomato and garlic in olive oil, then toss with pasta and basil.', tags: ['no-added-sugar', 'vegetarian'], minutes: 25 }
 ];
 
+const revisedSteps = {
+  'lemon-chickpeas': ['Drain and rinse the chickpeas. Wash the cucumber and parsley and cut the cucumber into small pieces.', 'Whisk lemon juice with olive oil in a bowl. Add chickpeas and cucumber, then toss to coat.', 'Chop the parsley, sprinkle it over the salad, and serve or refrigerate until ready to eat.'],
+  'sweet-potato': ['Heat the oven to 425 degrees F. Wash and dice the sweet potato into small, evenly sized pieces.', 'Toss the sweet potato with olive oil and cumin. Spread on a baking sheet and roast for about 25 to 30 minutes, turning once, until tender.', 'Drain and rinse the black beans, then warm them in a saucepan. Serve with the roasted sweet potato and a squeeze of lime.'],
+  'berry-yogurt': ['Wash the berries and drain them well. Slice any large berries into bite-size pieces.', 'Spoon the plain yogurt into a bowl. Add the berries and pumpkin seeds.', 'Serve immediately or keep refrigerated until ready to eat.'],
+  'lemon-chicken': ['Mince the garlic and chop the parsley. Cut the lemon for squeezing.', 'Heat olive oil in a skillet over medium heat. Cook the chicken, turning as needed, until its thickest part reaches 165 degrees F on a food thermometer.', 'Transfer the chicken to a clean plate. Briefly cook the garlic in the pan, then add lemon juice and parsley.', 'Spoon the lemon mixture over the chicken and serve. Wash hands and surfaces after handling raw chicken.'],
+  'chicken-rice': ['Cook the rice according to package directions. Wash and cut the carrot and broccoli into bite-size pieces.', 'Steam or simmer the vegetables until tender. Meanwhile, heat olive oil in a separate skillet.', 'Cook the chicken in the skillet, turning as needed, until the thickest part reaches 165 degrees F on a food thermometer.', 'Use clean utensils to slice the cooked chicken. Divide the rice, vegetables, and chicken between bowls and serve.'],
+  'tomato-pasta': ['Bring a pot of water to a boil and cook the pasta according to its package. Reserve a little cooking water, then drain.', 'Wash and chop the tomato and basil. Mince the garlic.', 'Heat olive oil in a skillet over medium heat. Add tomato and cook until softened, then stir in the garlic briefly.', 'Toss the pasta with the tomato mixture, adding a splash of reserved water as needed. Finish with basil and serve.']
+};
+recipes.forEach(recipe => { recipe.instructions = revisedSteps[recipe.id]; });
+recipes.push(...extraRecipes, {
+  id: 'chicken-tomato-pasta', name: 'Chicken tomato basil pasta',
+  description: 'Chicken and pasta tossed with tomato, garlic, and basil.',
+  ingredients: ['chicken breast', 'pasta', 'tomato', 'garlic', 'basil', 'olive oil'],
+  tags: ['no-added-sugar'], minutes: 35,
+  instructions: ['Bring a pot of water to a boil. Cook the pasta according to its package directions, reserving a little cooking water before draining.', 'Wash and chop the tomato and basil, and mince the garlic. Keep produce separate from raw chicken.', 'Heat olive oil in a skillet over medium heat. Cook chicken until the thickest part reaches 165 degrees F on a food thermometer, then transfer it to a clean plate.', 'Cook the tomato in the skillet until softened, adding garlic near the end. Slice the cooked chicken with clean utensils.', 'Toss the pasta, chicken, tomato, and basil together. Add a splash of reserved pasta water if needed and serve.']
+});
+
 const $ = selector => document.querySelector(selector);
 const storageKey = 'recipebook-saved-v1';
 let saved = [];
@@ -31,10 +48,15 @@ function card(recipe, isSaved) {
   body.append(meta, element('h3', recipe.name), element('p', recipe.description));
   if (recipe.missing && recipe.missing.length) body.append(element('p', `Still needed: ${recipe.missing.join(', ')}`, 'missing'));
   else if (recipe.missing && $('#ingredients').value.trim()) body.append(element('p', 'You have the listed ingredients', 'missing'));
-  const details = document.createElement('details'); details.append(element('summary', 'View recipe')); details.append(element('h4', 'Ingredients'), element('p', recipe.ingredients.join(', ')), element('h4', 'Instructions'), element('p', recipe.instructions)); body.append(details);
+  const details = document.createElement('details');
+  details.append(element('summary', 'View recipe'), element('h4', 'Ingredients'), element('p', recipe.ingredients.join(', ')), element('h4', 'Instructions'));
+  const steps = document.createElement('ol');
+  const instructions = Array.isArray(recipe.instructions) ? recipe.instructions : recipe.instructions.split(/\n+/).map(step => step.trim()).filter(Boolean);
+  instructions.forEach(step => steps.append(element('li', step.replace(/^\d+[.)]\s*/, ''))));
+  details.append(steps); body.append(details);
   const button = element('button', isSaved ? 'Remove from cookbook -' : 'Save to cookbook +', 'save'); button.type = 'button'; button.addEventListener('click', () => { if (isSaved) saved = saved.filter(item => item.id !== recipe.id); else if (!saved.some(item => item.id === recipe.id)) saved.push(recipe); persist(); renderSaved(); search(); }); body.append(button); article.append(visual, body); return article;
 }
-function renderSaved() { $('#saved').replaceChildren(...saved.map(recipe => card(recipe, true))); $('#saved-empty').hidden = saved.length > 0; $('#saved-count').textContent = saved.length; }
+function renderSaved() { $('#saved').replaceChildren(...saved.map(recipe => card(recipes.find(item => item.id === recipe.id) || recipe, true))); $('#saved-empty').hidden = saved.length > 0; $('#saved-count').textContent = saved.length; }
 function editDistance(a, b) {
   let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
