@@ -24,6 +24,9 @@ recipes.push(...extraRecipes, {
   instructions: ['Bring a pot of water to a boil. Cook the pasta according to its package directions, reserving a little cooking water before draining.', 'Wash and chop the tomato and basil, and mince the garlic. Keep produce separate from raw chicken.', 'Heat olive oil in a skillet over medium heat. Cook chicken until the thickest part reaches 165 degrees F on a food thermometer, then transfer it to a clean plate.', 'Cook the tomato in the skillet until softened, adding garlic near the end. Slice the cooked chicken with clean utensils.', 'Toss the pasta, chicken, tomato, and basil together. Add a splash of reserved pasta water if needed and serve.']
 });
 
+recipes.push(...mexicanRecipes);
+recipes.forEach(recipe => { if (!recipe.amounts) { recipe.amounts = recipe.ingredients.map(ingredient => ingredientAmounts[ingredient] || ingredient); recipe.servings = 2; } });
+
 const $ = selector => document.querySelector(selector);
 const storageKey = 'recipebook-saved-v1';
 let saved = [];
@@ -49,7 +52,10 @@ function card(recipe, isSaved) {
   if (recipe.missing && recipe.missing.length) body.append(element('p', `Still needed: ${recipe.missing.join(', ')}`, 'missing'));
   else if (recipe.missing && $('#ingredients').value.trim()) body.append(element('p', 'You have the listed ingredients', 'missing'));
   const details = document.createElement('details');
-  details.append(element('summary', 'View recipe'), element('h4', 'Ingredients'), element('p', recipe.ingredients.join(', ')), element('h4', 'Instructions'));
+  details.append(element('summary', 'View recipe'), element('h4', recipe.servings ? 'Ingredients (serves ' + recipe.servings + ')' : 'Ingredients'));
+  const ingredientList = document.createElement('ul');
+  (recipe.amounts || recipe.ingredients).forEach(ingredient => ingredientList.append(element('li', ingredient)));
+  details.append(ingredientList, element('h4', 'Instructions'));
   const steps = document.createElement('ol');
   const instructions = Array.isArray(recipe.instructions) ? recipe.instructions : recipe.instructions.split(/\n+/).map(step => step.trim()).filter(Boolean);
   instructions.forEach(step => steps.append(element('li', step.replace(/^\d+[.)]\s*/, ''))));
@@ -67,7 +73,7 @@ function editDistance(a, b) {
   return previous[b.length];
 }
 function keywordMatches(recipe, query) {
-  const text = (recipe.name + ' ' + recipe.description + ' ' + recipe.ingredients.join(' ')).toLowerCase();
+  const text = (recipe.name + ' ' + recipe.description + ' ' + (recipe.cuisine || '') + ' ' + recipe.ingredients.join(' ')).toLowerCase();
   return query.split(/\s+/).every(term => text.includes(term) || (term.length >= 4 && text.split(/[^a-z]+/).some(word => word.length >= 4 && editDistance(term, word) <= (term.length >= 5 ? 2 : 1))));
 }
 function search() {

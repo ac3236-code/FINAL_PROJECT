@@ -12,6 +12,6 @@ In the repository's GitHub settings, open **Pages**. Under **Build and deploymen
 
 ## About the recipes
 
-Starter recipes are examples and should be reviewed before use. Dietary labels are starting points, not allergen guarantees: check packaging, ingredients, and cross-contact for your needs. Ingredient matching is approximate and does not account for quantities or substitutions.
+Starter recipes are examples with approximate quantities for two servings and should be reviewed before use. Mexican-inspired recipes are adaptations rather than claims of traditional authenticity. Dietary labels are starting points, not allergen guarantees: check packaging, ingredients, and cross-contact for your needs. Ingredient matching is approximate and does not account for quantities or substitutions.
 
 Saved and personal recipes are stored only in the current browser on the current device. Clearing site data removes them. There are no accounts, shared recipes, or community voting.
