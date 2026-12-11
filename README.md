@@ -12,7 +12,7 @@ In the repository's GitHub settings, open **Pages**. Under **Build and deploymen
 
 ## About the recipes
 
-Starter recipe images are AI-generated illustrations and may show ingredients not in the recipe. Starter recipes are examples with approximate quantities for two servings and should be reviewed before use. Mexican-inspired recipes are adaptations rather than claims of traditional authenticity. Dietary labels are starting points, not allergen guarantees: check packaging, ingredients, and cross-contact for your needs. Ingredient matching is approximate and does not account for quantities or substitutions.
+Starter recipe images are AI-generated illustrations and may show ingredients not in the recipe. Starter recipes are examples with approximate quantities for two servings and should be reviewed before use. Mexican-inspired recipes are adaptations rather than claims of traditional authenticity. Dietary labels are starting points, not allergen guarantees: check packaging, ingredients, and cross-contact for your needs. Ingredient matching compares complete names (including simple plurals); it does not account for quantities, substitutions, or dietary safety.
 
 Saved and personal recipes are stored only in the current browser on the current device. Clearing site data removes them. There are no accounts, shared recipes, or community voting.
 

@@ -89,7 +89,7 @@ function card(recipe, isSaved) {
   visual.append(photo);
   const badges = element('div', '', 'diet-badges');
   recipe.tags.forEach(tag => {
-    const label = ({ 'gluten-free': 'Gluten-free*', 'no-added-sugar': 'No added sugar*', 'vegetarian': 'Vegetarian*' })[tag];
+    const label = ({ 'gluten-free': 'Gluten-free label*', 'no-added-sugar': 'No added sugar label*', 'vegetarian': 'Vegetarian label*' })[tag];
     if (label) badges.append(element('span', label, 'diet-badge'));
   });
   const body = element('div', '', 'card-body'); const meta = element('div', `${recipe.minutes} MIN  /  ${recipe.tags.join(' / ') || 'PERSONAL RECIPE'}`, 'meta');
@@ -98,7 +98,7 @@ function card(recipe, isSaved) {
   body.append(element('p', allergens.length ? 'Allergen caution: ' + allergens.join(', ') + '. Check all ingredients and packaging.' : 'Allergen information is incomplete. Check all ingredients and packaging.', 'allergen-note'));
   body.append(element('p', '*Dietary labels are unverified; check ingredients and cross-contact.', 'diet-note'));
   if (recipe.missing && recipe.missing.length) body.append(element('p', `Still needed: ${recipe.missing.join(', ')}`, 'missing'));
-  else if (recipe.missing && $('#ingredients').value.trim()) body.append(element('p', 'You have the listed ingredients', 'missing'));
+  else if (recipe.missing && $('#ingredients').value.trim()) body.append(element('p', 'Ingredient names matched; check amounts and suitability.', 'missing'));
   const details = document.createElement('details');
   details.append(element('summary', 'View recipe'), element('h4', recipe.servings ? 'Ingredients (serves ' + recipe.servings + ')' : 'Ingredients'));
   const ingredientList = document.createElement('ul');
@@ -151,11 +151,23 @@ function keywordMatches(recipe, query) {
   const text = (recipe.name + ' ' + recipe.description + ' ' + (recipe.cuisine || '') + ' ' + recipe.ingredients.join(' ')).toLowerCase();
   return query.split(/\s+/).every(term => text.includes(term) || (term.length >= 4 && text.split(/[^a-z]+/).some(word => word.length >= 4 && editDistance(term, word) <= (term.length >= 5 ? 2 : 1))));
 }
+// Match whole ingredient names, allowing simple plurals; never infer substitutions.
+function normalizeIngredient(value) {
+  return value.toLowerCase().trim().replace(/\s+/g, ' ').split(' ').map(word => {
+    if (word.endsWith('ies') && word.length > 4) return word.slice(0, -3) + 'y';
+    if (word.endsWith('oes') && word.length > 4) return word.slice(0, -2);
+    if (word.endsWith('s') && !word.endsWith('ss') && word.length > 3) return word.slice(0, -1);
+    return word;
+  }).join(' ');
+}
+function ingredientMatches(required, available) {
+  return normalizeIngredient(required) === normalizeIngredient(available);
+}
 function search() {
   const q = $('#query').value.trim().toLowerCase();
   const ingredients = $('#ingredients').value.split(',').map(item => item.trim().toLowerCase()).filter(Boolean);
   const restriction = $('#restriction').value;
-  const results = recipes.filter(recipe => (!q || keywordMatches(recipe, q)) && (!restriction || recipe.tags.includes(restriction))).map(recipe => ({ ...recipe, missing: ingredients.length ? recipe.ingredients.filter(item => !ingredients.some(available => item.includes(available) || available.includes(item))) : [] }));
+  const results = recipes.filter(recipe => (!q || keywordMatches(recipe, q)) && (!restriction || recipe.tags.includes(restriction))).map(recipe => ({ ...recipe, missing: ingredients.length ? recipe.ingredients.filter(item => !ingredients.some(available => ingredientMatches(item, available))) : [] }));
   if (ingredients.length) results.sort((a, b) => a.missing.length - b.missing.length);
   $('#recipes').replaceChildren(...results.map(recipe => card(recipe, saved.some(item => item.id === recipe.id))));
   $('#result-count').textContent = '(' + results.length + ')';
