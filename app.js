@@ -91,7 +91,7 @@ function card(recipe, isSaved) {
     const label = ({ 'gluten-free': 'Gluten-free*', 'no-added-sugar': 'No added sugar*', 'vegetarian': 'Vegetarian*' })[tag];
     if (label) badges.append(element('span', label, 'diet-badge'));
   });
-  const body = element('div', '', 'card-body'); const meta = element('div', `${recipe.minutes} MIN  /  ${recipe.tags.join(' � ') || 'PERSONAL RECIPE'}`, 'meta');
+  const body = element('div', '', 'card-body'); const meta = element('div', `${recipe.minutes} MIN  /  ${recipe.tags.join(' / ') || 'PERSONAL RECIPE'}`, 'meta');
   body.append(meta, element('h3', recipe.name), element('p', recipe.description));
   const allergens = possibleAllergens(recipe);
   body.append(element('p', allergens.length ? 'Allergen caution: ' + allergens.join(', ') + '. Check all ingredients and packaging.' : 'Allergen information is incomplete. Check all ingredients and packaging.', 'allergen-note'));
