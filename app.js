@@ -33,6 +33,22 @@ let saved = [];
 try { const data = JSON.parse(localStorage.getItem(storageKey) || '[]'); if (Array.isArray(data)) saved = data; } catch { /* Storage may be unavailable. */ }
 function persist() { try { localStorage.setItem(storageKey, JSON.stringify(saved)); return true; } catch { $('#status').textContent = 'Browser storage is unavailable. Changes will not persist after this page closes.'; return false; } }
 function element(tag, text, className) { const node = document.createElement(tag); if (text) node.textContent = text; if (className) node.className = className; return node; }
+// These keyword checks are a caution, not a complete allergen analysis.
+function possibleAllergens(recipe) {
+  const ingredients = recipe.ingredients.join(' ').toLowerCase();
+  const checks = [
+    ['Milk', /\b(milk|yogurt|yoghurt|cheese|butter|cream|whey|casein)\b/],
+    ['Egg', /\b(eggs?|mayonnaise|mayo)\b/],
+    ['Wheat (check pasta and tortillas)', /\b(wheat|flour|bread|pasta|noodles?|tortillas?)\b/],
+    ['Tree nuts', /\b(almonds?|walnuts?|cashews?|pecans?|pistachios?|hazelnuts?|brazil nuts?|macadamia)\b/],
+    ['Peanuts', /\b(peanuts?|groundnuts?)\b/],
+    ['Soy', /\b(soy|soya|tofu|edamame|tempeh)\b/],
+    ['Fish', /\b(fish|salmon|tuna|anchov(?:y|ies)|cod)\b/],
+    ['Crustacean shellfish', /\b(shrimp|prawns?|crab|lobster)\b/],
+    ['Sesame', /\b(sesame|tahini)\b/]
+  ];
+  return checks.filter(([, pattern]) => pattern.test(ingredients)).map(([name]) => name);
+}
 function card(recipe, isSaved) {
   const article = element('article', '', 'card');
   const visual = element('div', '', 'card-art');
@@ -44,11 +60,22 @@ function card(recipe, isSaved) {
     photo.loading = 'lazy';
     visual.append(photo);
   } else {
-    visual.setAttribute('aria-hidden', 'true');
-    visual.append(element('span', '*'), element('small', 'FROM YOUR KITCHEN'));
+    const decoration = element('span', '*'); decoration.setAttribute('aria-hidden', 'true');
+    visual.append(decoration, element('small', 'RECIPE'));
+  }
+  if (recipe.tags.length) {
+    const badges = element('div', '', 'diet-badges');
+    recipe.tags.forEach(tag => {
+      const label = ({ 'gluten-free': 'Gluten-free*', 'no-added-sugar': 'No added sugar*', 'vegetarian': 'Vegetarian*' })[tag];
+      if (label) badges.append(element('span', label, 'diet-badge'));
+    });
+    visual.append(badges);
   }
   const body = element('div', '', 'card-body'); const meta = element('div', `${recipe.minutes} MIN  /  ${recipe.tags.join(' � ') || 'PERSONAL RECIPE'}`, 'meta');
   body.append(meta, element('h3', recipe.name), element('p', recipe.description));
+  const allergens = possibleAllergens(recipe);
+  body.append(element('p', allergens.length ? 'Allergen caution: ' + allergens.join(', ') + '. Check all ingredients and packaging.' : 'Allergen information is incomplete. Check all ingredients and packaging.', 'allergen-note'));
+  body.append(element('p', '*Dietary labels are unverified; check ingredients and cross-contact.', 'diet-note'));
   if (recipe.missing && recipe.missing.length) body.append(element('p', `Still needed: ${recipe.missing.join(', ')}`, 'missing'));
   else if (recipe.missing && $('#ingredients').value.trim()) body.append(element('p', 'You have the listed ingredients', 'missing'));
   const details = document.createElement('details');
@@ -59,7 +86,10 @@ function card(recipe, isSaved) {
   const steps = document.createElement('ol');
   const instructions = Array.isArray(recipe.instructions) ? recipe.instructions : recipe.instructions.split(/\n+/).map(step => step.trim()).filter(Boolean);
   instructions.forEach(step => steps.append(element('li', step.replace(/^\d+[.)]\s*/, ''))));
-  details.append(steps); body.append(details);
+  details.append(steps);
+  const nutrition = element('section', '', 'nutrition');
+  nutrition.append(element('h4', 'Nutrition per serving'), element('p', 'Calories, protein, carbohydrates, and fat: not yet calculated.'), element('p', 'Reliable values depend on ingredient amounts, brands, and preparation.'));
+  details.append(nutrition); body.append(details);
   const button = element('button', isSaved ? 'Remove from cookbook -' : 'Save to cookbook +', 'save'); button.type = 'button'; button.addEventListener('click', () => { if (isSaved) saved = saved.filter(item => item.id !== recipe.id); else if (!saved.some(item => item.id === recipe.id)) saved.push(recipe); persist(); renderSaved(); search(); }); body.append(button); article.append(visual, body); return article;
 }
 function renderSaved() { $('#saved').replaceChildren(...saved.map(recipe => card(recipes.find(item => item.id === recipe.id) || recipe, true))); $('#saved-empty').hidden = saved.length > 0; $('#saved-count').textContent = saved.length; }
