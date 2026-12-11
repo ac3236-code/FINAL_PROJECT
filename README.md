@@ -15,3 +15,7 @@ In the repository's GitHub settings, open **Pages**. Under **Build and deploymen
 Starter recipes are examples with approximate quantities for two servings and should be reviewed before use. Mexican-inspired recipes are adaptations rather than claims of traditional authenticity. Dietary labels are starting points, not allergen guarantees: check packaging, ingredients, and cross-contact for your needs. Ingredient matching is approximate and does not account for quantities or substitutions.
 
 Saved and personal recipes are stored only in the current browser on the current device. Clearing site data removes them. There are no accounts, shared recipes, or community voting.
+
+## Nutrition estimates
+
+The two chickpea cucumber salads use USDA FoodData Central SR Legacy entries 173801, 168409, 167747, 171413, and 170416. The estimates assume 250 g drained chickpeas, 200 g cucumber, 30 g lemon juice, 13.5 g olive oil, and 7.6 g parsley, divided into two servings. Values are approximate and depend on products, portions, and preparation. Other recipes have not yet been calculated. Source: https://fdc.nal.usda.gov/download-datasets/

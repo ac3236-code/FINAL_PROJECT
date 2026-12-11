@@ -83,7 +83,16 @@ function card(recipe, isSaved) {
   instructions.forEach(step => steps.append(element('li', step.replace(/^\d+[.)]\s*/, ''))));
   details.append(steps);
   const nutrition = element('section', '', 'nutrition');
-  nutrition.append(element('h4', 'Nutrition per serving'), element('p', 'Calories, protein, carbohydrates, and fat: not yet calculated.'), element('p', 'Reliable values depend on ingredient amounts, brands, and preparation.'));
+  nutrition.append(element('h4', 'Nutrition per serving'));
+  if (recipe.id === 'lemon-chickpeas' || recipe.id === 'catalog-chickpea-cucumber-salad') {
+    nutrition.append(element('p', 'Approximately 252 kcal | Protein 9.6 g | Carbohydrates 33.5 g | Fat 10.0 g'));
+    nutrition.append(element('p', 'Estimate for 2 servings using 250 g drained chickpeas, 200 g cucumber, 30 g lemon juice, 13.5 g olive oil, and 7.6 g parsley. Amounts and brands vary.'));
+    const source = element('a', 'USDA FoodData Central: nutrition data');
+    source.href = 'https://fdc.nal.usda.gov/download-datasets/';
+    nutrition.append(source);
+  } else {
+    nutrition.append(element('p', 'Calories, protein, carbohydrates, and fat: not yet calculated.'), element('p', 'Reliable values depend on ingredient amounts, brands, and preparation.'));
+  }
   details.append(nutrition); body.append(details);
   const button = element('button', isSaved ? 'Remove from cookbook -' : 'Save to cookbook +', 'save'); button.type = 'button'; button.addEventListener('click', () => { if (isSaved) saved = saved.filter(item => item.id !== recipe.id); else if (!saved.some(item => item.id === recipe.id)) saved.push(recipe); persist(); renderSaved(); search(); }); body.append(button); article.append(visual, badges, body); return article;
 }
